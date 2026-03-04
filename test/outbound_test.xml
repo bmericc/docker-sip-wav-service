@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!--
+  OUTBOUND TEST: WAV Servisi → SIPp
+  SIPp bir UAS (alıcı) gibi davranır, REST API ile servisten çağrı tetiklenir.
+
+  Adımlar:
+    1. Bu senaryoyu başlatın (SIPp dinleme modunda bekler)
+    2. Ayrı bir terminalde REST API ile çağrı tetikleyin:
+       curl -X POST http://<DOCKER_HOST>:8080/call \
+            -H "Content-Type: application/json" \
+            -d '{"destination": "sip:1001@<SIPP_IP>:5060"}'
+
+  Kullanım:
+    sipp -sf outbound_test.xml -p 5060 -m 1 -l 1 -trace_msg
+-->
+<scenario name="WAV Service Outbound Test">
+
+  <!-- Gelen INVITE'ı bekle -->
+  <recv request="INVITE" crlf="true">
+  </recv>
+
+  <!-- 100 Trying gönder -->
+  <send>
+    <![CDATA[
+      SIP/2.0 100 Trying
+      [last_Via:]
+      [last_From:]
+      [last_To:]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Content-Length: 0
+    ]]>
+  </send>
+
+  <!-- Kısa bekleme (gerçekçi simülasyon) -->
+  <pause milliseconds="500"/>
+
+  <!-- 180 Ringing gönder -->
+  <send>
+    <![CDATA[
+      SIP/2.0 180 Ringing
+      [last_Via:]
+      [last_From:]
+      [last_To:];tag=[call_number]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Contact: <sip:sipp@[local_ip]:[local_port]>
+      Content-Length: 0
+    ]]>
+  </send>
+
+  <!-- Kısa bekleme -->
+  <pause milliseconds="1000"/>
+
+  <!-- 200 OK gönder + SDP -->
+  <send retrans="500">
+    <![CDATA[
+      SIP/2.0 200 OK
+      [last_Via:]
+      [last_From:]
+      [last_To:];tag=[call_number]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Contact: <sip:sipp@[local_ip]:[local_port]>
+      Content-Type: application/sdp
+      Content-Length: [len]
+
+      v=0
+      o=sipp 53655765 2353687637 IN IP4 [local_ip]
+      s=SIPp UAS
+      c=IN IP4 [local_ip]
+      t=0 0
+      m=audio [media_port] RTP/AVP 0 8 101
+      a=rtpmap:0 PCMU/8000
+      a=rtpmap:8 PCMA/8000
+      a=rtpmap:101 telephone-event/8000
+      a=fmtp:101 0-15
+    ]]>
+  </send>
+
+  <!-- ACK bekle -->
+  <recv request="ACK" optional="false" rtd="true"/>
+
+  <!-- Servisin WAV bitince BYE göndermesini bekle -->
+  <recv request="BYE" timeout="120000"/>
+
+  <!-- 200 OK ile BYE'a yanıt ver -->
+  <send>
+    <![CDATA[
+      SIP/2.0 200 OK
+      [last_Via:]
+      [last_From:]
+      [last_To:]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Contact: <sip:sipp@[local_ip]:[local_port]>
+      Content-Length: 0
+    ]]>
+  </send>
+
+  <ResponseTimeRepartition value="100, 200, 500, 1000, 2000, 5000"/>
+  <CallLengthRepartition value="10, 20, 30, 60, 120"/>
+
+</scenario>

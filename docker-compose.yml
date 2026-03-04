@@ -1,0 +1,42 @@
+version: "3.9"
+
+services:
+  sip-wav-player:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sip-wav-player:latest
+    container_name: sip-wav-player
+    restart: unless-stopped
+
+    network_mode: bridge
+    ports:
+      - "5060:5060/udp"                 # SIP sinyalleşme
+      - "8080:8080/tcp"                 # REST API
+      - "10000-10100:10000-10100/udp"   # RTP medya portları
+
+    environment:
+      SIP_DOMAIN:     "192.168.0.35"    # FreePBX IP
+      SIP_PORT:       "5060"
+      SIP_LOCAL_PORT: "5060"
+      EXTERNAL_IP:    "192.168.0.125"   # Docker host IP (bridge mod için zorunlu)
+      RTP_PORT_START: "10000"
+      RTP_PORT_END:   "10100"
+      WAV_FILE:       "/audio/story.wav"
+      API_PORT:       "8080"
+      LOG_LEVEL:      "INFO"
+
+    volumes:
+      - ./audio:/audio:ro               # WAV dosyalarını buraya koyun
+      - ./logs:/logs                    # Log dosyaları
+      - /etc/localtime:/etc/localtime:ro  # Sistem saatini eşitle
+
+    security_opt:
+      - no-new-privileges:true
+
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

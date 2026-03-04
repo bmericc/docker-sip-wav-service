@@ -1,0 +1,56 @@
+# FreePBX Trunk Konfigürasyonu – IP Tabanlı Kimlik Doğrulama
+# =============================================================
+# Kullanıcı adı / şifre YOKTUR. FreePBX, Docker host IP'sine güvenir.
+
+## 1. FreePBX Admin → Connectivity → Trunks → Add Trunk → Add SIP (chan_pjsip) Trunk
+
+### General Sekmesi:
+# Trunk Name:        sip-wav-player
+# Outbound CallerID: (isteğe bağlı)
+
+### pjsip Settings → General Sekmesi:
+# Username:          (BOŞ BIRAKIN)
+# Secret:            (BOŞ BIRAKIN)
+# Authentication:    None
+# Registration:      None
+# SIP Server:        <DOCKER_HOST_IP>    ← Docker host'un LAN IP'si (ör: 192.168.1.200)
+# SIP Server Port:   5080
+
+### pjsip Settings → Advanced Sekmesi:
+# Contact User:      (boş)
+# From Domain:       <DOCKER_HOST_IP>
+# DTMF Mode:         RFC 4733
+# Trust RPID/PAI:    Yes
+
+## 2. IP Güvenilirlik Tanımı (ÖNEMLİ)
+# FreePBX, bu IP'den gelen çağrıları kimlik doğrulamasız kabul etmeli.
+#
+# Admin → Settings → Asterisk SIP Settings → Chan PJSIP → "Allow SIP Guests": Yes
+#
+# VEYA daha güvenli yöntem:
+# Trunk düzenleme ekranında "Match (Permit)" alanına:
+#   <DOCKER_HOST_IP>/32   ← sadece bu IP'ye izin ver
+
+## 3. Inbound Route
+# Connectivity → Inbound Routes → Add Incoming Route
+# DID Number:        (boş = tüm gelen, ya da belirli bir numara)
+# Set Destination:   Trunks → sip-wav-player
+
+## 4. Outbound Route
+# Connectivity → Outbound Routes → Add Route
+# Route Name:        wav-player-out
+# Trunk Sequence:    sip-wav-player
+# Dial Patterns:     NXXXXXX
+
+## 5. Firewall
+# Docker host'ta:
+#   ufw allow from <FREEPBX_IP> to any port 5080 proto udp
+#   ufw allow from <FREEPBX_IP> to any port 10000:10100 proto udp
+#   ufw allow 8080/tcp   # REST API
+
+## 6. Test
+# Gelen çağrı: FreePBX üzerinden bu trunk'a yönlendirilmiş numarayı arayın
+# Giden çağrı:
+#   curl -X POST http://<DOCKER_HOST>:8080/call \
+#        -H "Content-Type: application/json" \
+#        -d '{"destination": "1001"}'

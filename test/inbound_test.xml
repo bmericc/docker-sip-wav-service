@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!--
+  INBOUND TEST: SIPp → WAV Servisi
+  SIPp bir çağrı başlatır, servis yanıtlar, WAV oynatır ve BYE gönderir.
+  Kullanım:
+    sipp <DOCKER_HOST_IP>:5080 -sf inbound_test.xml -m 1 -l 1 -trace_msg
+-->
+<scenario name="WAV Service Inbound Test">
+
+  <!-- INVITE gönder -->
+  <send retrans="500">
+    <![CDATA[
+      INVITE sip:test@[remote_ip]:[remote_port] SIP/2.0
+      Via: SIP/2.0/UDP [local_ip]:[local_port];branch=[branch]
+      From: "SIPp Test" <sip:sipp@[local_ip]:[local_port]>;tag=[call_number]
+      To: <sip:test@[remote_ip]:[remote_port]>
+      Call-ID: [call_id]
+      CSeq: 1 INVITE
+      Contact: <sip:sipp@[local_ip]:[local_port]>
+      Max-Forwards: 70
+      Content-Type: application/sdp
+      Content-Length: [len]
+
+      v=0
+      o=sipp 53655765 2353687637 IN IP4 [local_ip]
+      s=SIPp Test
+      c=IN IP4 [local_ip]
+      t=0 0
+      m=audio [media_port] RTP/AVP 0 8 101
+      a=rtpmap:0 PCMU/8000
+      a=rtpmap:8 PCMA/8000
+      a=rtpmap:101 telephone-event/8000
+      a=fmtp:101 0-15
+    ]]>
+  </send>
+
+  <!-- 100 Trying bekleniyor (opsiyonel) -->
+  <recv response="100" optional="true"/>
+
+  <!-- 180 Ringing bekleniyor (opsiyonel) -->
+  <recv response="180" optional="true"/>
+
+  <!-- 200 OK bekleniyor - servis çağrıyı yanıtladı -->
+  <recv response="200" rtd="true">
+    <action>
+      <ereg regexp="Contact: .*sip:([^>]+)" search_in="hdr" header="Contact"
+            assign_to="contact_uri"/>
+    </action>
+  </recv>
+
+  <!-- ACK gönder -->
+  <send>
+    <![CDATA[
+      ACK sip:[contact_uri] SIP/2.0
+      Via: SIP/2.0/UDP [local_ip]:[local_port];branch=[branch]
+      From: "SIPp Test" <sip:sipp@[local_ip]:[local_port]>;tag=[call_number]
+      To: <sip:test@[remote_ip]:[remote_port]>[peer_tag_param]
+      Call-ID: [call_id]
+      CSeq: 1 ACK
+      Max-Forwards: 70
+      Content-Length: 0
+    ]]>
+  </send>
+
+  <!-- Servisin WAV bitince BYE göndermesini bekle (max 120 sn) -->
+  <recv request="BYE" timeout="120000">
+  </recv>
+
+  <!-- BYE'a 200 OK ile yanıt ver -->
+  <send>
+    <![CDATA[
+      SIP/2.0 200 OK
+      [last_Via:]
+      [last_From:]
+      [last_To:]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Contact: <sip:sipp@[local_ip]:[local_port]>
+      Content-Length: 0
+    ]]>
+  </send>
+
+  <ResponseTimeRepartition value="100, 200, 500, 1000, 2000, 5000"/>
+  <CallLengthRepartition value="10, 20, 30, 60, 120"/>
+
+</scenario>
